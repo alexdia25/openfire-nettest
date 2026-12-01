@@ -2,16 +2,20 @@
 	"default": "easy",
 	"profiles": {
 		"easy": {
-			"aim_error_deg": 14.0,
-			"reaction_ticks": 70,
-			"review_ticks": 120,
-			"sight_px": 260.0,
+			"aim_error_deg": 25.0,
+			"checks_line": false,
+			"focus": 0.3,
+			"reaction_ticks": 110,
+			"review_ticks": 150,
+			"search": "random",
+			"sight_px": 200.0,
+			"tracks_pushes": false,
 			"vehicle_slip": 0.5
 		},
 		"normal": {
-			"aim_error_deg": 7.0,
-			"reaction_ticks": 35,
-			"sight_px": 340.0
+			"aim_error_deg": 10.0,
+			"reaction_ticks": 45,
+			"sight_px": 300.0
 		}
 	}
 }
