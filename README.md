@@ -12,6 +12,9 @@ Return Fire or any other game. "openfire-nettest" is a working title.
 
 ## Working on it
 
+The engine's repo is private: cloning the submodule needs access to it. CI fetches it with a read-only deploy key
+(the `ENGINE_DEPLOY_KEY` secret).
+
 ```bash
 git clone --recurse-submodules https://github.com/alexdia25/openfire-nettest.git
 cd openfire-nettest
