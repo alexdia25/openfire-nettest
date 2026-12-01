@@ -1,35 +1,105 @@
 {
 	"atlas_pages": [],
 	"sprites": {
+		"fx.shadow": {
+			"file": "fx/shadow.png",
+			"h": 4,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 2.0,
+			"pivot_y": 2.0,
+			"source": "drawn",
+			"w": 4
+		},
+		"fx.shell": {
+			"file": "fx/shell.png",
+			"h": 4,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 2.0,
+			"pivot_y": 2.0,
+			"source": "drawn",
+			"w": 4
+		},
 		"tile.grass": {
 			"file": "tile/grass.png",
-			"h": 32,
+			"h": 32.0,
 			"kind": "sprite",
 			"pivot_source": "default_center",
 			"pivot_x": 16.0,
 			"pivot_y": 16.0,
 			"source": "drawn",
-			"w": 32
+			"w": 32.0
 		},
 		"tile.pad": {
 			"file": "tile/pad.png",
-			"h": 32,
+			"h": 32.0,
 			"kind": "sprite",
 			"pivot_source": "default_center",
 			"pivot_x": 16.0,
 			"pivot_y": 16.0,
 			"source": "drawn",
-			"w": 32
+			"w": 32.0
 		},
 		"tile.road": {
 			"file": "tile/road.png",
-			"h": 32,
+			"h": 32.0,
 			"kind": "sprite",
 			"pivot_source": "default_center",
 			"pivot_x": 16.0,
 			"pivot_y": 16.0,
 			"source": "drawn",
-			"w": 32
+			"w": 32.0
+		},
+		"veh.barrel": {
+			"file": "veh/barrel.png",
+			"h": 8,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 4.0,
+			"pivot_y": 4.0,
+			"source": "drawn",
+			"w": 8
+		},
+		"veh.heavy": {
+			"file": "veh/heavy.png",
+			"h": 16,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 8.0,
+			"pivot_y": 8.0,
+			"source": "drawn",
+			"w": 16
+		},
+		"veh.heavy_mask": {
+			"file": "veh/heavy_mask.png",
+			"h": 16,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 8.0,
+			"pivot_y": 8.0,
+			"source": "drawn",
+			"w": 16
+		},
+		"veh.light": {
+			"file": "veh/light.png",
+			"h": 16,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 8.0,
+			"pivot_y": 8.0,
+			"source": "drawn",
+			"w": 16
+		},
+		"veh.light_mask": {
+			"file": "veh/light_mask.png",
+			"h": 16,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 8.0,
+			"pivot_y": 8.0,
+			"source": "drawn",
+			"w": 16
 		}
 	}
 }

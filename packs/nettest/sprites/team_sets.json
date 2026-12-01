@@ -1,0 +1,11 @@
+{
+	"masks": {
+		"veh.heavy": {
+			"mask": "veh.heavy_mask"
+		},
+		"veh.light": {
+			"mask": "veh.light_mask"
+		}
+	},
+	"pairs": {}
+}

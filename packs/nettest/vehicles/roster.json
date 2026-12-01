@@ -1,0 +1,14 @@
+{
+	"vehicles": [
+		{
+			"default_stock": 5,
+			"id": "light",
+			"stock_key": ""
+		},
+		{
+			"default_stock": 3,
+			"id": "heavy",
+			"stock_key": ""
+		}
+	]
+}

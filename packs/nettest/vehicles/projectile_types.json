@@ -1,0 +1,27 @@
+{
+	"art": {
+		"shadow": "fx.shadow",
+		"shell": "fx.shell"
+	},
+	"descriptors": {},
+	"types": {
+		"0": {
+			"damage": 1.0,
+			"flags": 0.0,
+			"impact_table": "",
+			"lifetime_ticks": 50.0,
+			"sound": "",
+			"speed_units_per_tick": 4.0,
+			"type": 0.0
+		},
+		"1": {
+			"damage": 3.0,
+			"flags": 0.0,
+			"impact_table": "",
+			"lifetime_ticks": 80.0,
+			"sound": "",
+			"speed_units_per_tick": 3.0,
+			"type": 1.0
+		}
+	}
+}
