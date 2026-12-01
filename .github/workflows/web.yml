@@ -1,0 +1,47 @@
+# The game's checks and its web build (alexdia25/openfire#140, wiki document 188): every push and pull request runs the
+# game's own checks and exports the web build; a push to main also publishes it to GitHub Pages, so a tester opens a link.
+# The engine's own checks run in the engine's repo.
+name: Web build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2-stable   # keep in step with the engine's
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: true
+      - name: Install Godot and the export templates
+        run: bash addons/openfire_engine/tools/ci/install_godot.sh linux templates
+      - name: The game's checks
+        run: bash tools/run_checks.sh || { cat .godot/checks/*.log; exit 1; }
+      - name: Export for the web
+        run: bash tools/web_export.sh export/web
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: export/web
+
+  publish:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

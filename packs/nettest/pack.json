@@ -1,0 +1,12 @@
+{
+	"author": "",
+	"base_pack": "",
+	"engine_api_version": "0.1.0",
+	"id": "nettest",
+	"license": "",
+	"name": "openfire-nettest",
+	"overrides": [],
+	"pixels_per_world_unit": 32,
+	"title": "openfire-nettest",
+	"version": "0.1.0"
+}

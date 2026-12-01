@@ -1,0 +1,40 @@
+# openfire-nettest
+
+A small 2-4 player vehicle battle on [openfire-engine](https://github.com/alexdia25/openfire-engine), and the test bed
+for its netplay. Its design is the openfire wiki's
+[document 188](https://github.com/alexdia25/openfire/wiki/188-mod-tool-10-the-netplay-test-game); the work is tracked
+in [alexdia25/openfire#143](https://github.com/alexdia25/openfire/issues/143).
+
+All of the game's pictures, sounds and maps are made by hand with the engine's mod tool. Nothing here comes from
+Return Fire or any other game. "openfire-nettest" is a working title.
+
+**Play it:** the web build of `main` is published to this repo's GitHub Pages.
+
+## Working on it
+
+```bash
+git clone --recurse-submodules https://github.com/alexdia25/openfire-nettest.git
+cd openfire-nettest
+git config push.recurseSubmodules check
+```
+
+- **Run the game:** `godot --path . --audio-driver Dummy` (Godot 4.7).
+- **The mod tool:** `godot --path . res://addons/openfire_engine/editor/editor_main.tscn`, then **Open...** on
+  `packs/nettest`. The pack is the game's own content (`packs/base_pack_editable` in `project.godot`), so the tool
+  edits it in place. Commit what it writes.
+- **Checks:** `tools/run_checks.sh` runs the game's own (`tests/*.gd`); the engine's run from
+  `addons/openfire_engine/tools/run_tests.sh`.
+- **Web build:** `tools/web_export.sh` writes `export/web/` (needs Godot's web export templates). Serve the folder over
+  http and open `index.html`. CI does the same on every push and publishes `main`.
+
+## How it is put together
+
+| What | Where |
+|---|---|
+| The engine (a submodule, pinned) | `addons/openfire_engine/` |
+| The game's pack: everything the game is | `packs/nettest/` (`packs/.gdignore` keeps the editor from importing it) |
+| Putting the pack into an export | `addons/nettest_export/plugin.gd` |
+| The game's checks | `tests/`, run by `tools/run_checks.sh` |
+| The web build and its publishing | `export_presets.cfg` ("Web"), `tools/web_export.sh`, `.github/workflows/web.yml` |
+
+To update the engine: `git submodule update --remote addons/openfire_engine`, run the checks, commit the new pointer.

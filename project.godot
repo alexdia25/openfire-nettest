@@ -1,0 +1,26 @@
+; openfire-nettest: the netplay test game on openfire-engine (wiki document 188).
+config_version=5
+
+[application]
+
+config/name="openfire-nettest"
+config/description="A small 2-4 player vehicle battle on openfire-engine, the test bed for its netplay. All its content is made with the engine's mod tool."
+run/main_scene="res://addons/openfire_engine/game/game_flow.tscn"
+config/use_custom_user_dir=true
+config/custom_user_dir_name="openfire-nettest"
+config/features=PackedStringArray("4.7", "GL Compatibility")
+
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/nettest_export/plugin.cfg", "res://addons/openfire_engine/plugin.cfg")
+
+[openfire]
+
+packs/base_pack="res://packs/nettest"
+packs/base_pack_editable=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+renderer/rendering_method.web="gl_compatibility"
