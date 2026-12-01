@@ -1,0 +1,17 @@
+{
+	"default": "easy",
+	"profiles": {
+		"easy": {
+			"aim_error_deg": 14.0,
+			"reaction_ticks": 70,
+			"review_ticks": 120,
+			"sight_px": 260.0,
+			"vehicle_slip": 0.5
+		},
+		"normal": {
+			"aim_error_deg": 7.0,
+			"reaction_ticks": 35,
+			"sight_px": 340.0
+		}
+	}
+}

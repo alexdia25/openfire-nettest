@@ -349,7 +349,7 @@
 	},
 	"weapons": {
 		"ammo": [
-			999,
+			15,
 			0
 		],
 		"cooldown_ticks": [

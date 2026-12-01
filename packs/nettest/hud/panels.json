@@ -1,0 +1,74 @@
+{
+	"panels": {
+		"default": {
+			"background": [
+				16,
+				18,
+				22,
+				200
+			],
+			"fuel": {
+				"rect": [
+					34,
+					18,
+					139,
+					24
+				]
+			},
+			"hp": {
+				"rect": [
+					34,
+					6,
+					139,
+					12
+				]
+			},
+			"labels": [
+				{
+					"pos": [
+						4,
+						3
+					],
+					"size": 8,
+					"text": "HP"
+				},
+				{
+					"pos": [
+						4,
+						15
+					],
+					"size": 8,
+					"text": "FUEL"
+				},
+				{
+					"pos": [
+						4,
+						27
+					],
+					"size": 8,
+					"text": "AMMO"
+				}
+			],
+			"stock": {
+				"pos": [
+					4,
+					40
+				],
+				"size": 8,
+				"text": "Vehicles left: {stock}"
+			},
+			"weapons": [
+				{
+					"kind": 4,
+					"rect": [
+						34,
+						30,
+						139,
+						36
+					],
+					"slot": 0
+				}
+			]
+		}
+	}
+}
