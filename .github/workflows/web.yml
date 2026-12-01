@@ -40,6 +40,9 @@ jobs:
         run: bash tools/run_checks.sh || { cat .godot/checks/*.log; exit 1; }
       - name: Export for the web
         run: bash tools/web_export.sh export/web
+      # Nothing from Return Fire may be handed out: the build is checked against its assets' fingerprints (openfire#141)
+      - name: The build holds no Return Fire asset
+        run: bash tools/check_assets.sh export/web/index.pck
       - uses: actions/upload-pages-artifact@v4
         with:
           path: export/web

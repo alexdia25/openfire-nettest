@@ -10,6 +10,8 @@ cd "$(dirname "$0")/.."
 GODOT=${GODOT:-godot}
 out=${1:-export/web}
 mkdir -p "$out"
+# Godot must not import the build itself (its icons would go into the next build as imported textures)
+touch "$out/.gdignore"
 "$GODOT" --headless --audio-driver Dummy --path . --import > /dev/null 2>&1 || true
 "$GODOT" --headless --audio-driver Dummy --path . --export-release "Web" "$out/index.html"
 test -f "$out/index.html" && test -f "$out/index.wasm" && test -f "$out/index.pck"
