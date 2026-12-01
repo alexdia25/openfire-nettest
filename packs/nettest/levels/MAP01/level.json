@@ -1,0 +1,49 @@
+{
+	"author": "",
+	"candidate_pools": {
+		"a": [],
+		"b": []
+	},
+	"created": "2026-12-01",
+	"decorations": [],
+	"height": 32,
+	"levl_value": 0,
+	"name": "Crossroads",
+	"players": 4,
+	"rules": {
+		"flag": false,
+		"score_limit": 10,
+		"time_limit_minutes": 5
+	},
+	"side_colours": [
+		"red",
+		"blue",
+		"yellow",
+		"purple"
+	],
+	"spawn_points": [
+		{
+			"team": 0,
+			"x": 5,
+			"y": 5
+		},
+		{
+			"team": 1,
+			"x": 26,
+			"y": 26
+		},
+		{
+			"team": 2,
+			"x": 5,
+			"y": 26
+		},
+		{
+			"team": 3,
+			"x": 26,
+			"y": 5
+		}
+	],
+	"tile_seed": 24132,
+	"vehicle_params": {},
+	"width": 32
+}

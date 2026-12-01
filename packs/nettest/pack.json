@@ -6,7 +6,7 @@
 	"license": "",
 	"name": "openfire-nettest",
 	"overrides": [],
-	"pixels_per_world_unit": 32,
+	"pixels_per_world_unit": 32.0,
 	"title": "openfire-nettest",
 	"version": "0.1.0"
 }

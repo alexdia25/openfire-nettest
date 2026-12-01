@@ -1,0 +1,33 @@
+{
+	"off_map": {},
+	"tiles": {
+		"0": {
+			"sprite_id": "tile.grass",
+			"terrain_class": "ground"
+		},
+		"1": {
+			"sprite_id": "tile.road",
+			"terrain_class": "ground"
+		},
+		"2": {
+			"side": 0,
+			"sprite_id": "tile.pad",
+			"terrain_class": "ground"
+		},
+		"3": {
+			"side": 1,
+			"sprite_id": "tile.pad",
+			"terrain_class": "ground"
+		},
+		"4": {
+			"side": 2,
+			"sprite_id": "tile.pad",
+			"terrain_class": "ground"
+		},
+		"5": {
+			"side": 3,
+			"sprite_id": "tile.pad",
+			"terrain_class": "ground"
+		}
+	}
+}

@@ -1,0 +1,35 @@
+{
+	"atlas_pages": [],
+	"sprites": {
+		"tile.grass": {
+			"file": "tile/grass.png",
+			"h": 32,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 16.0,
+			"pivot_y": 16.0,
+			"source": "drawn",
+			"w": 32
+		},
+		"tile.pad": {
+			"file": "tile/pad.png",
+			"h": 32,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 16.0,
+			"pivot_y": 16.0,
+			"source": "drawn",
+			"w": 32
+		},
+		"tile.road": {
+			"file": "tile/road.png",
+			"h": 32,
+			"kind": "sprite",
+			"pivot_source": "default_center",
+			"pivot_x": 16.0,
+			"pivot_y": 16.0,
+			"source": "drawn",
+			"w": 32
+		}
+	}
+}
