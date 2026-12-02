@@ -4,6 +4,9 @@
 #   windows  Windows: the game's match check, and the Linux log replayed.
 #   replay   the "Replay" web export run in headless Chromium: the Linux log replayed in the browser.
 #   compare  every replay's per-tick hashes against the recording's; the first differing tick fails the run.
+#   Each platform also plays the log through four rollback sessions over a bad loopback network (netplay stage N2, openfire#150, wiki
+#   document 197: tests/recorded_match/session_replay.gd): every confirmed tick must hash as the recording; the browser also reports what a
+#   tick, a snapshot, a restore and a hash cost there.
 #   publish  a push to main publishes the web build to GitHub Pages, once every job above has passed, so a tester opens a link.
 # Netplay sends only input words, so every machine must turn the same words into the same match. The engine's own checks run in its repo.
 name: Web build
@@ -46,6 +49,9 @@ jobs:
           mkdir -p out
           "$GODOT" --headless --audio-driver Dummy --path . --script res://tests/match_check.gd -- --record "$PWD/out/match_log.json" "$PWD/out/recorded.txt"
           "$GODOT" --headless --audio-driver Dummy --path . --script res://tests/match_check.gd -- --child "$PWD/out/match_log.json" "$PWD/out/linux.txt"
+      - name: Play the recording through rollback sessions
+        run: |
+          "$GODOT" --headless --audio-driver Dummy --path . --script res://tests/match_check.gd -- --session "$PWD/out/match_log.json" "$PWD/out/linux_session.txt"
       - uses: actions/upload-artifact@v6
         with:
           name: recording
@@ -76,6 +82,10 @@ jobs:
           mkdir -p out
           "$GODOT" --headless --audio-driver Dummy --path . --script res://tests/match_check.gd \
             -- --child "$(cygpath -m "$PWD/rec/match_log.json")" "$(cygpath -m "$PWD/out/windows.txt")"
+      - name: Play the Linux recording through rollback sessions
+        run: |
+          "$GODOT" --headless --audio-driver Dummy --path . --script res://tests/match_check.gd \
+            -- --session "$(cygpath -m "$PWD/rec/match_log.json")" "$(cygpath -m "$PWD/out/windows_session.txt")"
       - uses: actions/upload-artifact@v6
         with:
           name: windows
@@ -106,7 +116,8 @@ jobs:
         run: |
           mkdir -p out
           python3 -m http.server 8060 --directory export/replay > /dev/null 2>&1 &
-          node addons/openfire_engine/tools/ci/web_replay.mjs http://localhost:8060/index.html out/web.txt
+          node addons/openfire_engine/tools/ci/web_replay.mjs http://localhost:8060/index.html out/web.txt 1800 \
+            ofSessionHashes=out/web_session.txt ofTimings=out/web_timings.json
       - uses: actions/upload-artifact@v6
         with:
           name: web
@@ -125,7 +136,9 @@ jobs:
           n=$(grep -c . "$ref")
           echo "the recording: $n ticks"
           fail=0
-          for f in all/recording/linux.txt all/windows/windows.txt all/web/web.txt; do
+          echo "the browser's costs and sessions: $(cat all/web/web_timings.json)"
+          for f in all/recording/linux.txt all/windows/windows.txt all/web/web.txt \
+                   all/recording/linux_session.txt all/windows/windows_session.txt all/web/web_session.txt; do
             if cmp -s <(grep . "$ref") <(grep . "$f"); then
               echo "ok    $f: all $n ticks agree"
             else

@@ -2,15 +2,22 @@
 #   - the match is a real one: the vehicles drive and shoot, and it ends by a rule;
 #   - its input log, replayed in this process, gives the recording's state hash on every tick;
 #   - and so does a replay in a second Godot process, from the log saved to disk.
-# The CI workflow records it on Linux and replays the log on Windows and in a browser too (.github/workflows/web.yml).
+#   - and so does the log played through four rollback sessions over a bad loopback network (tests/recorded_match/session_replay.gd,
+#     netplay stage N2, openfire#150, wiki document 197): every peer's every confirmed tick.
+# The CI workflow records it on Linux and replays the log on Windows and in a browser too, straight and through the sessions
+# (.github/workflows/web.yml).
 #
 # Run:            godot --headless --audio-driver Dummy --path . --script res://tests/match_check.gd
 # Record only:    ... -- --record <log.json> <hashes.txt>     (the log and one hex digest a tick)
 # Replay a log:   ... -- --child <log.json> <hashes.txt>
+# Through sessions: ... -- --session <log.json> <hashes.txt>   (peer 0's confirmed hashes; "desync" where a peer differs)
 # OF_MATCH_TICKS=<n> plays fewer ticks (a quicker look).
 extends SceneTree
 
 const RM := preload("res://tests/recorded_match/recorded_match.gd")
+const SR := preload("res://tests/recorded_match/session_replay.gd")
+
+const SESSION_TICKS := 1500   # the whole check plays this much of it through the sessions (each peer hashes every tick)
 
 var _failures := 0
 var _pack: Pack
@@ -37,6 +44,9 @@ func _init() -> void:
 		return
 	if args.size() >= 3 and args[0] == "--child":
 		quit(_child(args[1], args[2]))
+		return
+	if args.size() >= 3 and args[0] == "--session":
+		quit(_session(args[1], args[2]))
 		return
 	_whole_check()
 	print("match_check: %d failure(s)" % _failures)
@@ -91,6 +101,16 @@ func _whole_check() -> void:
 	_check(rc == 0, "the second process ran (exit %d)" % rc)
 	_compare("a replay in a second process", recorded, FileAccess.get_file_as_string(out_path).split("\n", false))
 
+	var n := mini(_ticks, SESSION_TICKS)   # the CI workflow plays all of it (--session)
+	var st := SR.straight(_pack, get_root(), ilog, n)
+	var res := SR.run(_pack, get_root(), ilog, st[0], n)
+	print(SR.describe(res, st[1]))
+	_compare("through %d rollback sessions" % SR.PEERS, recorded.slice(0, n), res["hashes"])
+	var wrong := 0
+	for s in res["stats"]:
+		wrong += s["wrong_guesses"]
+	_check(wrong > 0, "the sessions guessed wrong and rolled back (%d times)" % wrong)
+
 
 func _compare(what: String, a: PackedStringArray, b: PackedStringArray) -> void:
 	var first := -1
@@ -115,6 +135,21 @@ func _child(log_path: String, out_path: String) -> int:
 	if f == null:
 		return 3
 	f.store_string("\n".join(out))
+	return 0
+
+
+func _session(log_path: String, out_path: String) -> int:
+	var ilog := InputLog.load_from(log_path)
+	if ilog == null:
+		return 2
+	var ticks := int(ilog.setup.get("ticks", _ticks))
+	var st := SR.straight(_pack, get_root(), ilog, ticks)
+	var res := SR.run(_pack, get_root(), ilog, st[0], ticks)
+	print(SR.describe(res, st[1]))
+	var f := FileAccess.open(out_path, FileAccess.WRITE)
+	if f == null:
+		return 3
+	f.store_string("\n".join(res["hashes"]))
 	return 0
 
 
