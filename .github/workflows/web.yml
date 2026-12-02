@@ -7,6 +7,9 @@
 #   Each platform also plays the log through four rollback sessions over a bad loopback network (netplay stage N2, openfire#150, wiki
 #   document 197: tests/recorded_match/session_replay.gd): every confirmed tick must hash as the recording; the browser also reports what a
 #   tick, a snapshot, a restore and a hash cost there.
+#   And two pages of the browser export are linked by WebRTC, as two players would be by link codes (netplay stage N3, openfire#151, wiki
+#   document 198: tests/recorded_match/net_pair.gd, the engine's tools/ci/web_pair.mjs): each types two players' recorded words, and both
+#   pages' confirmed hashes must be the recording's.
 #   publish  a push to main publishes the web build to GitHub Pages, once every job above has passed, so a tester opens a link.
 # Netplay sends only input words, so every machine must turn the same words into the same match. The engine's own checks run in its repo.
 name: Web build
@@ -118,6 +121,11 @@ jobs:
           python3 -m http.server 8060 --directory export/replay > /dev/null 2>&1 &
           node addons/openfire_engine/tools/ci/web_replay.mjs http://localhost:8060/index.html out/web.txt 1800 \
             ofSessionHashes=out/web_session.txt ofTimings=out/web_timings.json
+      # netplay N3 (openfire#151): two pages of the same export linked by WebRTC, the recording's words typed on each, its hashes on both
+      - name: Two browser pages play the recording over WebRTC
+        run: |
+          python3 -m http.server 8061 --directory export/replay > /dev/null 2>&1 &
+          node addons/openfire_engine/tools/ci/web_pair.mjs http://localhost:8061/index.html out/pair_host.txt out/pair_join.txt 600
       - uses: actions/upload-artifact@v6
         with:
           name: web
@@ -144,6 +152,15 @@ jobs:
             else
               first=$(diff <(grep . "$ref") <(grep . "$f") | head -1)
               echo "::error::$f differs from the recording (first difference: $first; it has $(grep -c . "$f") ticks)"
+              fail=1
+            fi
+          done
+          for f in all/web/pair_host.txt all/web/pair_join.txt; do   # the WebRTC pair played the recording's first ticks
+            m=$(grep -c . "$f")
+            if [ "$m" -gt 0 ] && cmp -s <(grep . "$ref" | head -n "$m") <(grep . "$f"); then
+              echo "ok    $f: all $m confirmed ticks agree with the recording"
+            else
+              echo "::error::$f differs from the recording's first $m ticks (first difference: $(diff <(grep . "$ref" | head -n "$m") <(grep . "$f") | head -1))"
               fail=1
             fi
           done
