@@ -6,6 +6,7 @@ config_version=5
 config/name="openfire-nettest"
 config/description="A small 2-4 player vehicle battle on openfire-engine, the test bed for its netplay. All its content is made with the engine's mod tool."
 run/main_scene="res://addons/openfire_engine/game/game_flow.tscn"
+run/main_scene.replay="res://tests/recorded_match/match_web.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="openfire-nettest"
 config/features=PackedStringArray("4.7", "GL Compatibility")

@@ -29,6 +29,8 @@ git config push.recurseSubmodules check
   `addons/openfire_engine/tools/run_tests.sh`.
 - **Web build:** `tools/web_export.sh` writes `export/web/` (needs Godot's web export templates). Serve the folder over
   http and open `index.html`. CI does the same on every push and publishes `main`.
+- **The recorded match:** `tests/match_check.gd` plays four computer players on MAP01 with every rule on and replays its input log;
+  every tick's state hash must agree. CI records it on Linux and replays it on Windows and in a browser (`tools/replay_export.sh`).
 - **No Return Fire inside:** `tools/check_assets.sh` checks the build against the fingerprints of Return Fire's assets
   (kept in the openfire repo, hashes only) and fails on any match; CI runs it before publishing.
 
@@ -41,6 +43,7 @@ git config push.recurseSubmodules check
 | Putting the pack into an export | `addons/nettest_export/plugin.gd` |
 | The game's checks | `tests/`, run by `tools/run_checks.sh` |
 | The web build and its publishing | `export_presets.cfg` ("Web"), `tools/web_export.sh`, `.github/workflows/web.yml` |
+| The recorded match and its replays | `tests/match_check.gd`, `tests/recorded_match/`, `tools/replay_export.sh` |
 | Proving the build holds no Return Fire asset | `tools/check_assets.sh` (the engine's `tools/asset_prints.gd`) |
 
 To update the engine: `git submodule update --remote addons/openfire_engine`, run the checks, commit the new pointer.

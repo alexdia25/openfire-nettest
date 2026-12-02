@@ -11,3 +11,6 @@ export.cfg
 .DS_Store
 Thumbs.db
 *.swp
+
+# The recorded match's log, written by CI before the replay export
+/tests/recorded_match/match_log.json

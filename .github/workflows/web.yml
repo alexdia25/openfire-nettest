@@ -1,6 +1,11 @@
-# The game's checks and its web build (alexdia25/openfire#140, wiki document 188): every push and pull request runs the
-# game's own checks and exports the web build; a push to main also publishes it to GitHub Pages, so a tester opens a link.
-# The engine's own checks run in the engine's repo.
+# The game's checks, its recorded match and its web build (alexdia25/openfire#140-#142, wiki documents 188, 192-194).
+#   build    Linux: the game's checks, the web export, the check that it holds no Return Fire asset; then the recorded match: four computer
+#            players on MAP01 (tests/match_check.gd -- --record), its input log and per-tick state hashes, and the log replayed in a fresh process.
+#   windows  Windows: the game's match check, and the Linux log replayed.
+#   replay   the "Replay" web export run in headless Chromium: the Linux log replayed in the browser.
+#   compare  every replay's per-tick hashes against the recording's; the first differing tick fails the run.
+#   publish  a push to main publishes the web build to GitHub Pages, once every job above has passed, so a tester opens a link.
+# Netplay sends only input words, so every machine must turn the same words into the same match. The engine's own checks run in its repo.
 name: Web build
 
 on:
@@ -20,20 +25,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      # The engine's repo is private: the submodule is fetched over SSH with a read-only deploy key on openfire-engine, held in
-      # this repo's ENGINE_DEPLOY_KEY secret. Pull requests from forks get no secrets, so they cannot build.
       - name: Fetch the engine
         env:
           KEY: ${{ secrets.ENGINE_DEPLOY_KEY }}
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/engine_key
-          chmod 600 ~/.ssh/engine_key
-          echo "github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl" >> ~/.ssh/known_hosts
-          git -c url."git@github.com:alexdia25/openfire-engine.git".insteadOf=https://github.com/alexdia25/openfire-engine.git \
-              -c core.sshCommand="ssh -i ~/.ssh/engine_key -o IdentitiesOnly=yes" submodule update --init --depth 1
-          rm -f ~/.ssh/engine_key
-          git -C addons/openfire_engine log --oneline -1
+        run: bash tools/ci/fetch_engine.sh
       - name: Install Godot and the export templates
         run: bash addons/openfire_engine/tools/ci/install_godot.sh linux templates
       - name: The game's checks
@@ -46,10 +41,104 @@ jobs:
       - uses: actions/upload-pages-artifact@v4
         with:
           path: export/web
+      - name: Record the match and replay it
+        run: |
+          mkdir -p out
+          "$GODOT" --headless --audio-driver Dummy --path . --script res://tests/match_check.gd -- --record "$PWD/out/match_log.json" "$PWD/out/recorded.txt"
+          "$GODOT" --headless --audio-driver Dummy --path . --script res://tests/match_check.gd -- --child "$PWD/out/match_log.json" "$PWD/out/linux.txt"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: recording
+          path: out/
+
+  windows:
+    needs: build
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch the engine
+        env:
+          KEY: ${{ secrets.ENGINE_DEPLOY_KEY }}
+        run: bash tools/ci/fetch_engine.sh
+      - uses: actions/download-artifact@v7
+        with:
+          name: recording
+          path: rec
+      - name: Install Godot
+        run: bash addons/openfire_engine/tools/ci/install_godot.sh windows
+      - name: The match check
+        run: bash tools/run_checks.sh match_check || { cat .godot/checks/match_check.log; exit 1; }
+      - name: Replay the Linux recording
+        run: |
+          mkdir -p out
+          "$GODOT" --headless --audio-driver Dummy --path . --script res://tests/match_check.gd \
+            -- --child "$(cygpath -m "$PWD/rec/match_log.json")" "$(cygpath -m "$PWD/out/windows.txt")"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows
+          path: out/
+
+  replay:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Fetch the engine
+        env:
+          KEY: ${{ secrets.ENGINE_DEPLOY_KEY }}
+        run: bash tools/ci/fetch_engine.sh
+      - uses: actions/download-artifact@v7
+        with:
+          name: recording
+          path: rec
+      - name: Install Godot and the export templates
+        run: bash addons/openfire_engine/tools/ci/install_godot.sh linux templates
+      - name: Export the replay for the web
+        run: bash tools/replay_export.sh rec/match_log.json export/replay
+      - name: Install Playwright's Chromium
+        run: |
+          npm install --no-save playwright@1.49.1
+          npx playwright install --with-deps chromium
+      - name: Replay the Linux recording in the browser
+        run: |
+          mkdir -p out
+          python3 -m http.server 8060 --directory export/replay > /dev/null 2>&1 &
+          node addons/openfire_engine/tools/ci/web_replay.mjs http://localhost:8060/index.html out/web.txt
+      - uses: actions/upload-artifact@v6
+        with:
+          name: web
+          path: out/
+
+  compare:
+    needs: [build, windows, replay]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: all
+      - name: Every platform's hashes against the recording's
+        run: |
+          ref=all/recording/recorded.txt
+          n=$(grep -c . "$ref")
+          echo "the recording: $n ticks"
+          fail=0
+          for f in all/recording/linux.txt all/windows/windows.txt all/web/web.txt; do
+            if cmp -s <(grep . "$ref") <(grep . "$f"); then
+              echo "ok    $f: all $n ticks agree"
+            else
+              first=$(diff <(grep . "$ref") <(grep . "$f") | head -1)
+              echo "::error::$f differs from the recording (first difference: $first; it has $(grep -c . "$f") ticks)"
+              fail=1
+            fi
+          done
+          exit $fail
 
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, compare]
     runs-on: ubuntu-latest
     permissions:
       pages: write
