@@ -2,9 +2,12 @@ extends Node
 ## One of two browser pages that play the recorded match over a real WebRTC link (alexdia25/openfire#151, netplay stage N3, wiki document
 ## 198). The "Replay" export's page runs this instead of the replay when its address says `?net=host` or `?net=join` (match_web.gd); the
 ## engine's tools/ci/web_pair.mjs opens both and swaps their link codes (window.ofLinkCode -> the other page's window.ofRemoteCode).
-## Once linked, each page plays the match under a NetSession: the host types players 1 and 2's recorded words, the joiner players 3 and 4's,
-## tick by tick; every confirmed tick is hashed. After TICKS confirmed ticks the page hands the hashes over (window.ofNetHashes), which must
-## equal the recording's and the other page's. `window.ofError` says what went wrong.
+## Since netplay stage N4 (#152, wiki document 199) the two pages go through the whole handshake, as Link play does: hello (the same build
+## and gameplay data), the host times the link, sends the start (its MatchSetup, with the netplay settings), both set the match up and say
+## ready (its SimHash), and the host's "go" starts both at the same moment: each page says when (window.ofNetStart, Date.now()).
+## Then each page plays the match under a NetSession: the host types players 1 and 2's recorded words, the joiner players 3 and 4's, tick by
+## tick; every confirmed tick is hashed. After TICKS confirmed ticks the page hands the hashes over (window.ofNetHashes), which must equal
+## the recording's and the other page's. `window.ofError` says what went wrong.
 
 const RM := preload("recorded_match.gd")
 const SR := preload("session_replay.gd")
@@ -14,11 +17,15 @@ const OWNERS := [0, 0, 1, 1]  # the host types players 1 and 2, the joiner 3 and
 
 var role := "host"
 var transport := WebRtcTransport.new()
+var handshake: NetHandshake
 var session: NetSession
+var _mc: MatchController
 var _pack: Pack
 var _ilog: InputLog
 var _words: Array = []
 var _answered := false
+var _start_sent := false
+var _started := false
 var _done := false
 var _t0 := 0
 
@@ -35,14 +42,20 @@ func _ready() -> void:
 	transport.code_ready.connect(func(_peer: int, code: String):
 		print("net_pair %s: link code ready (%d characters)" % [role, code.length()])
 		_js("window.ofLinkCode = %s;" % JSON.stringify(code)))
-	transport.peer_connected.connect(func(peer: int): _start(peer))
+	transport.peer_connected.connect(func(peer: int):
+		print("net_pair %s: linked to peer %d" % [role, peer])
+		handshake = NetHandshake.new(transport, transport.me, NetIdentity.of(_pack))
+		handshake.hello_agreed.connect(func(p: int): print("net_pair %s: peer %d runs the same build and gameplay data" % [role, p]))
+		handshake.refused.connect(func(_p: int, why: String, detail: String):
+			_js("window.ofError = %s;" % JSON.stringify("refused (%s): %s" % [why, detail])))
+		handshake.setup_received.connect(func(setup: MatchSetup): _set_up(setup)))
 	if role == "host":
 		transport.offer(1)
 	print("net_pair %s: waiting for the link" % role)
 
 
 func _process(_delta: float) -> void:
-	if session == null:
+	if handshake == null:
 		transport.poll()
 		if not _answered:
 			var code := str(_js("window.ofRemoteCode || ''"))
@@ -51,6 +64,23 @@ func _process(_delta: float) -> void:
 				var ok := transport.accept(code) if role == "join" else transport.finish(code)
 				if not ok:
 					_js("window.ofError = %s;" % JSON.stringify("the other page's code was refused: " + transport.error))
+		return
+	if not _started:
+		handshake.poll()
+		if role == "host" and not _start_sent and handshake.can_start():
+			_start_sent = true
+			print("net_pair host: link timed (round trip %d ms), starting" % handshake.rtt.get(1, -1))
+			var setup := RM.match_setup(_pack)
+			setup.net_settings["hash_every"] = 1
+			handshake.send_start(setup)
+			_set_up(setup)
+		if session != null and handshake.go_due():
+			_started = true
+			session.start()
+			_mc.set_process(true)   # from here the match's own _process hands the session each frame
+			_t0 = Time.get_ticks_msec()
+			_js("window.ofNetStart = Date.now();")
+			print("net_pair %s: started" % role)
 		return
 	if not _done and session.confirmed >= TICKS:
 		_done = true
@@ -62,21 +92,22 @@ func _process(_delta: float) -> void:
 		_js("window.ofNetHashes = %s;" % JSON.stringify("\n".join(out)))
 
 
-func _start(peer: int) -> void:
+## The match, set up and held at tick 0 until the host's "go"; its hash tells the host it is ready.
+func _set_up(setup: MatchSetup) -> void:
 	if session != null:
 		return
-	print("net_pair %s: linked to peer %d" % [role, peer])
 	var m := RM.new_match(_pack, self, _ilog, TICKS)
-	var mc: MatchController = m[0]
+	_mc = m[0]
+	_mc.set_process(false)
 	var me := 0 if role == "host" else 1
-	session = NetSession.new(mc, transport, me, 2, OWNERS, [false, false, false, false])
-	session.hash_every = 1
+	session = NetSession.new(_mc, transport, me, 2, OWNERS, [false, false, false, false])
+	setup.apply_net(session)
 	for p in OWNERS.size():
 		if OWNERS[p] == me:
 			var w: Dictionary = _words[p]
 			session.local_input[p] = func(t: int) -> int: return int(w.get(t, 0))
-	session.start()   # from here the match's own _process hands the session each frame
-	_t0 = Time.get_ticks_msec()
+	handshake.mark_ready(SimHash.of_match(_mc)["hash"])
+	print("net_pair %s: set up, ready" % role)
 
 
 func _js(code: String) -> Variant:
