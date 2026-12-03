@@ -5,6 +5,8 @@ extends Node
 ## Since netplay stage N4 (#152, wiki document 199) the two pages go through the whole handshake, as Link play does: hello (the same build
 ## and gameplay data), the host times the link, sends the start (its MatchSetup, with the netplay settings), both set the match up and say
 ## ready (its SimHash), and the host's "go" starts both at the same moment: each page says when (window.ofNetStart, Date.now()).
+## Since N5 (#153, wiki document 200) they meet in the room first (NetRoom): the joiner's person arrives as a row, the host places its own,
+## the joiner says Ready, and the host starts from the room; each page hands its room's setup over (window.ofRoomState), which must agree.
 ## Then each page plays the match under a NetSession: the host types players 1 and 2's recorded words, the joiner players 3 and 4's, tick by
 ## tick; every confirmed tick is hashed. After TICKS confirmed ticks the page hands the hashes over (window.ofNetHashes), which must equal
 ## the recording's and the other page's. `window.ofError` says what went wrong.
@@ -18,6 +20,8 @@ const OWNERS := [0, 0, 1, 1]  # the host types players 1 and 2, the joiner 3 and
 var role := "host"
 var transport := WebRtcTransport.new()
 var handshake: NetHandshake
+var room: NetRoom
+var _readied := false
 var session: NetSession
 var _mc: MatchController
 var _pack: Pack
@@ -48,7 +52,14 @@ func _ready() -> void:
 		handshake.hello_agreed.connect(func(p: int): print("net_pair %s: peer %d runs the same build and gameplay data" % [role, p]))
 		handshake.refused.connect(func(_p: int, why: String, detail: String):
 			_js("window.ofError = %s;" % JSON.stringify("refused (%s): %s" % [why, detail])))
-		handshake.setup_received.connect(func(setup: MatchSetup): _set_up(setup)))
+		handshake.setup_received.connect(func(setup: MatchSetup): _set_up(setup))
+		handshake.hello_agreed.connect(func(_p: int):
+			if room == null:   # on to the room, as Link play goes on to the side-pick screen
+				room = NetRoom.new(handshake, _pack, RM.match_setup(_pack) if role == "host" else null)
+				if role == "host":
+					room.setup.net_settings["hash_every"] = 1
+					room.move_own(0, -1)   # the host's person into the first column (the computers already fill every side)
+				print("net_pair %s: in the room" % role)))
 	if role == "host":
 		transport.offer(1)
 	print("net_pair %s: waiting for the link" % role)
@@ -66,13 +77,18 @@ func _process(_delta: float) -> void:
 					_js("window.ofError = %s;" % JSON.stringify("the other page's code was refused: " + transport.error))
 		return
 	if not _started:
-		handshake.poll()
-		if role == "host" and not _start_sent and handshake.can_start():
+		if room != null:
+			room.poll()
+		else:
+			handshake.poll()
+		if room != null and role == "join" and not _readied and room.my_people() > 0:
+			_readied = true
+			room.set_ready(true)
+			print("net_pair join: my row is in the room, ready")
+		if room != null and role == "host" and not _start_sent and room.problem() == "":
 			_start_sent = true
-			print("net_pair host: link timed (round trip %d ms), starting" % handshake.rtt.get(1, -1))
-			var setup := RM.match_setup(_pack)
-			setup.net_settings["hash_every"] = 1
-			handshake.send_start(setup)
+			print("net_pair host: link timed (round trip %d ms), everyone ready, starting" % handshake.rtt.get(1, -1))
+			var setup := room.start()
 			_set_up(setup)
 		if session != null and handshake.go_due():
 			_started = true
@@ -92,10 +108,12 @@ func _process(_delta: float) -> void:
 		_js("window.ofNetHashes = %s;" % JSON.stringify("\n".join(out)))
 
 
-## The match, set up and held at tick 0 until the host's "go"; its hash tells the host it is ready.
+## The match, set up and held at tick 0 until the host's "go"; its hash tells the host it is ready. The match is the recording's whatever
+## the room set up (its people play the recorded words); the room's setup is handed to the page to compare.
 func _set_up(setup: MatchSetup) -> void:
 	if session != null:
 		return
+	_js("window.ofRoomState = %s;" % JSON.stringify(JSON.stringify(setup.to_dict())))
 	var m := RM.new_match(_pack, self, _ilog, TICKS)
 	_mc = m[0]
 	_mc.set_process(false)
