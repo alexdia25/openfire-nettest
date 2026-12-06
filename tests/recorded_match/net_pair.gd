@@ -10,6 +10,9 @@ extends Node
 ## Then each page plays the match under a NetSession: the host types players 1 and 2's recorded words, the joiner players 3 and 4's, tick by
 ## tick; every confirmed tick is hashed. After TICKS confirmed ticks the page hands the hashes over (window.ofNetHashes), which must equal
 ## the recording's and the other page's. `window.ofError` says what went wrong.
+## Since N6 (#154, wiki document 201), with `&server=<room server>` in the address the pages meet by ROOM CODE instead: the host's page asks
+## the server for a room and hands its code over (window.ofLinkCode), the joiner's page joins with it (window.ofRemoteCode), and the server
+## carries the link codes. Everything after the link is the same.
 
 const RM := preload("recorded_match.gd")
 const SR := preload("session_replay.gd")
@@ -32,6 +35,7 @@ var _start_sent := false
 var _started := false
 var _done := false
 var _t0 := 0
+var _room_server := NetSignal.address()   ## "" = link codes; else meet by room code through this server
 
 
 func _ready() -> void:
@@ -45,7 +49,16 @@ func _ready() -> void:
 	transport.ice_servers = []   # two pages on one machine: their own addresses are enough
 	transport.code_ready.connect(func(_peer: int, code: String):
 		print("net_pair %s: link code ready (%d characters)" % [role, code.length()])
-		_js("window.ofLinkCode = %s;" % JSON.stringify(code)))
+		if _room_server == "":
+			_js("window.ofLinkCode = %s;" % JSON.stringify(code)))
+	if _room_server != "":
+		transport.signalling = NetSignal.new(transport)
+		transport.signalling.room_ready.connect(func(code: String, peer: int):
+			print("net_pair %s: in room %s as peer %d" % [role, code, peer])
+			if role == "host":
+				_js("window.ofLinkCode = %s;" % JSON.stringify(code)))
+		transport.signalling.failed.connect(func(why: String):
+			_js("window.ofError = %s;" % JSON.stringify("the room server: " + why)))
 	transport.peer_connected.connect(func(peer: int):
 		print("net_pair %s: linked to peer %d" % [role, peer])
 		handshake = NetHandshake.new(transport, transport.me, NetIdentity.of(_pack))
@@ -61,8 +74,11 @@ func _ready() -> void:
 					room.move_own(0, -1)   # the host's person into the first column (the computers already fill every side)
 				print("net_pair %s: in the room" % role)))
 	if role == "host":
-		transport.offer(1)
-	print("net_pair %s: waiting for the link" % role)
+		if _room_server != "":
+			transport.signalling.create(_room_server)
+		else:
+			transport.offer(1)
+	print("net_pair %s: waiting for the link%s" % [role, (" (room server %s)" % _room_server) if _room_server != "" else ""])
 
 
 func _process(_delta: float) -> void:
@@ -70,7 +86,11 @@ func _process(_delta: float) -> void:
 		transport.poll()
 		if not _answered:
 			var code := str(_js("window.ofRemoteCode || ''"))
-			if code != "":
+			if code != "" and _room_server != "":
+				_answered = true
+				if role == "join" and not transport.signalling.join(_room_server, code):
+					_js("window.ofError = %s;" % JSON.stringify("not a room code: " + code))
+			elif code != "":
 				_answered = true
 				var ok := transport.accept(code) if role == "join" else transport.finish(code)
 				if not ok:

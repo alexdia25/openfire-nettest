@@ -1,0 +1,18 @@
+{
+  "name": "openfire-room-server",
+  "private": true,
+  "description": "The room server for openfire netplay: passes WebRTC link codes between the machines in a room (openfire#154).",
+  "type": "module",
+  "scripts": {
+    "start": "node src/node_server.mjs",
+    "test": "node test/server_test.mjs",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

@@ -1,0 +1,13 @@
+# The room server on Cloudflare Workers (netplay N6, alexdia25/openfire#154, wiki document 201). One Durable Object per room.
+name = "openfire-rooms"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+# the free plan needs SQLite-backed Durable Objects (the room stores nothing; its WebSockets are its state)
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]

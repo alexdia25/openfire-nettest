@@ -10,6 +10,9 @@
 #   And two pages of the browser export are linked by WebRTC, as two players would be by link codes (netplay stage N3, openfire#151, wiki
 #   document 198: tests/recorded_match/net_pair.gd, the engine's tools/ci/web_pair.mjs): each types two players' recorded words, and both
 #   pages' confirmed hashes must be the recording's.
+#   The room server (netplay stage N6, openfire#154, wiki document 201: server/) runs its own test as a Node program and as the Cloudflare
+#   Worker under `wrangler dev`; the game's signal_check meets three machines through it; and the two pages meet again by room code
+#   through the local Worker, and play the recording.
 #   publish  a push to main publishes the web build to GitHub Pages, once every job above has passed, so a tester opens a link.
 # Netplay sends only input words, so every machine must turn the same words into the same match. The engine's own checks run in its repo.
 name: Web build
@@ -37,6 +40,8 @@ jobs:
         run: bash tools/ci/fetch_engine.sh
       - name: Install Godot and the export templates
         run: bash addons/openfire_engine/tools/ci/install_godot.sh linux templates
+      - name: The room server's packages (the game's signal_check runs it)
+        run: npm ci --omit=dev --prefix server
       - name: The game's checks
         run: bash tools/run_checks.sh || { cat .godot/checks/*.log; exit 1; }
       - name: Export for the web
@@ -126,6 +131,20 @@ jobs:
         run: |
           python3 -m http.server 8061 --directory export/replay > /dev/null 2>&1 &
           node addons/openfire_engine/tools/ci/web_pair.mjs http://localhost:8061/index.html out/pair_host.txt out/pair_join.txt 600
+      # netplay N6 (openfire#154): the room server's own test, as a Node program and as the Worker (`wrangler dev`, the deployed code)
+      - name: The room server's own test
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          npm ci --prefix server
+          node server/test/server_test.mjs
+          (cd server && npx wrangler dev --port 8787 --ip 127.0.0.1 > ../out/wrangler.log 2>&1 &)
+          for i in $(seq 90); do curl -sf http://127.0.0.1:8787/ > /dev/null && break; sleep 1; done
+          node server/test/server_test.mjs ws://127.0.0.1:8787 || { cat out/wrangler.log; exit 1; }
+      - name: Two browser pages meet by room code through the local Worker and play the recording
+        run: |
+          python3 -m http.server 8062 --directory export/replay > /dev/null 2>&1 &
+          node addons/openfire_engine/tools/ci/web_pair.mjs "http://localhost:8062/index.html?server=ws://127.0.0.1:8787"             out/room_host.txt out/room_join.txt 600 || { cat out/wrangler.log; exit 1; }
       - uses: actions/upload-artifact@v6
         with:
           name: web
@@ -155,7 +174,7 @@ jobs:
               fail=1
             fi
           done
-          for f in all/web/pair_host.txt all/web/pair_join.txt; do   # the WebRTC pair played the recording's first ticks
+          for f in all/web/pair_host.txt all/web/pair_join.txt all/web/room_host.txt all/web/room_join.txt; do   # the WebRTC pairs played the recording's first ticks
             m=$(grep -c . "$f")
             if [ "$m" -gt 0 ] && cmp -s <(grep . "$ref" | head -n "$m") <(grep . "$f"); then
               echo "ok    $f: all $m confirmed ticks agree with the recording"
