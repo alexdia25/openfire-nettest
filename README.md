@@ -32,7 +32,7 @@ git config push.recurseSubmodules check
 - **The recorded match:** `tests/match_check.gd` plays four computer players on MAP01 with every rule on and replays its input log;
   every tick's state hash must agree. CI records it on Linux and replays it on Windows and in a browser (`tools/replay_export.sh`).
 - **The room server:** players meet by room code through `server/`, a Cloudflare Worker (or a plain Node program). Its
-  address is the project setting `openfire/netplay/room_server`; `server/README.md` says how to run and deploy it.
+  address is the project setting `openfire/netplay/room_server` (deployed 2026-12-26); `server/README.md` says how to run and deploy it.
   `tests/signal_check.gd` runs it, so the checks need Node and `npm ci --prefix server`.
 - **No Return Fire inside:** `tools/check_assets.sh` checks the build against the fingerprints of Return Fire's assets
   (kept in the openfire repo, hashes only) and fails on any match; CI runs it before publishing.

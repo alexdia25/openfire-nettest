@@ -19,6 +19,7 @@ enabled=PackedStringArray("res://addons/nettest_export/plugin.cfg", "res://addon
 
 packs/base_pack="res://packs/nettest"
 packs/base_pack_editable=true
+netplay/room_server="wss://openfire-rooms.alexdiakovsky.workers.dev"
 
 [rendering]
 
