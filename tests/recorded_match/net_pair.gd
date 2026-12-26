@@ -13,6 +13,8 @@ extends Node
 ## Since N6 (#154, wiki document 201), with `&server=<room server>` in the address the pages meet by ROOM CODE instead: the host's page asks
 ## the server for a room and hands its code over (window.ofLinkCode), the joiner's page joins with it (window.ofRemoteCode), and the server
 ## carries the link codes. Everything after the link is the same.
+## Since N7 (#155, wiki document 203) a NetWatch runs beside the session. With `&cut=<tick>` the joiner's page closes its link at that tick: the
+## match must pause, the pages link again through the room server, and every tick still be the recording's (window.ofNetRelinks counts).
 
 const RM := preload("recorded_match.gd")
 const SR := preload("session_replay.gd")
@@ -26,6 +28,10 @@ var handshake: NetHandshake
 var room: NetRoom
 var _readied := false
 var session: NetSession
+var watch: NetWatch
+var _setup: MatchSetup
+var _relinks := 0
+var _cut_at := int(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('cut') || '0'", true)))
 var _mc: MatchController
 var _pack: Pack
 var _ilog: InputLog
@@ -63,6 +69,10 @@ func _ready() -> void:
 			_js("window.ofError = %s;" % JSON.stringify("the room server: " + why)))
 	transport.peer_connected.connect(func(peer: int):
 		print("net_pair %s: linked to peer %d" % [role, peer])
+		if handshake != null:   # again, during the match
+			_relinks += 1
+			_js("window.ofNetRelinks = %d;" % _relinks)
+			return
 		handshake = NetHandshake.new(transport, transport.me, NetIdentity.of(_pack))
 		handshake.hello_agreed.connect(func(p: int): print("net_pair %s: peer %d runs the same build and gameplay data" % [role, p]))
 		handshake.refused.connect(func(_p: int, why: String, detail: String):
@@ -115,11 +125,18 @@ func _process(_delta: float) -> void:
 		if session != null and handshake.go_due():
 			_started = true
 			session.start()
+			watch = NetWatch.new(session, handshake, _setup)
+			watch.over.connect(func(why: String): _js("window.ofError = %s;" % JSON.stringify("the match stopped: " + why)))
 			_mc.set_process(true)   # from here the match's own _process hands the session each frame
 			_t0 = Time.get_ticks_msec()
 			_js("window.ofNetStart = Date.now();")
 			print("net_pair %s: started" % role)
 		return
+	watch.frame(_delta)
+	if _cut_at > 0 and role == "join" and session.confirmed >= _cut_at:
+		_cut_at = 0
+		print("net_pair join: closing the link at tick %d" % session.confirmed)
+		transport.drop_link(0)
 	if not _done and session.confirmed >= TICKS:
 		_done = true
 		var out := PackedStringArray()
@@ -142,6 +159,7 @@ func _set_up(setup: MatchSetup) -> void:
 	var me := 0 if role == "host" else 1
 	session = NetSession.new(_mc, transport, me, 2, OWNERS, [false, false, false, false])
 	setup.apply_net(session)
+	_setup = setup
 	for p in OWNERS.size():
 		if OWNERS[p] == me:
 			var w: Dictionary = _words[p]

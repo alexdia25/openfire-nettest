@@ -145,6 +145,11 @@ jobs:
         run: |
           python3 -m http.server 8062 --directory export/replay > /dev/null 2>&1 &
           node addons/openfire_engine/tools/ci/web_pair.mjs "http://localhost:8062/index.html?server=ws://127.0.0.1:8787"             out/room_host.txt out/room_join.txt 600 || { cat out/wrangler.log; exit 1; }
+      # netplay N7 (openfire#155): the same, and the joiner's link is closed at tick 200: they link again and play on
+      - name: Two browser pages lose their link mid-match and make it again
+        run: |
+          python3 -m http.server 8063 --directory export/replay > /dev/null 2>&1 &
+          node addons/openfire_engine/tools/ci/web_pair.mjs "http://localhost:8063/index.html?server=ws://127.0.0.1:8787&cut=200" out/cut_host.txt out/cut_join.txt 300 || { cat out/wrangler.log; exit 1; }
       - uses: actions/upload-artifact@v6
         with:
           name: web
@@ -174,7 +179,8 @@ jobs:
               fail=1
             fi
           done
-          for f in all/web/pair_host.txt all/web/pair_join.txt all/web/room_host.txt all/web/room_join.txt; do   # the WebRTC pairs played the recording's first ticks
+          for f in all/web/pair_host.txt all/web/pair_join.txt all/web/room_host.txt all/web/room_join.txt \
+                   all/web/cut_host.txt all/web/cut_join.txt; do   # the WebRTC pairs played the recording's first ticks
             m=$(grep -c . "$f")
             if [ "$m" -gt 0 ] && cmp -s <(grep . "$ref" | head -n "$m") <(grep . "$f"); then
               echo "ok    $f: all $m confirmed ticks agree with the recording"
