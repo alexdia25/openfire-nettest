@@ -35,7 +35,9 @@ var _start_sent := false
 var _started := false
 var _done := false
 var _t0 := 0
-var _room_server := NetSignal.address()   ## "" = link codes; else meet by room code through this server
+## "" = link codes; else meet by room code through this server. Only the page's own `server=` counts, not the project setting (the live
+## server): the run must test the way of meeting its address asks for, and CI must not lean on the live server.
+var _room_server := String(JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || ''", true)).strip_edges()
 
 
 func _ready() -> void:
