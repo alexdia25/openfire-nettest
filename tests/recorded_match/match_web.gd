@@ -14,9 +14,10 @@ const LOG := "res://tests/recorded_match/match_log.json"
 
 
 func _ready() -> void:
-	var net := str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('net') || ''", true)) if OS.has_feature("web") else ""
-	if net == "host" or net == "join":   # one of two pages linked by WebRTC (net_pair.gd, netplay N3)
-		var pair: Node = load("res://tests/recorded_match/net_pair.gd").new()
+	var pair_script: GDScript = load("res://tests/recorded_match/net_pair.gd")
+	var net: String = pair_script.opt("net")
+	if net == "host" or net == "join":   # one of two linked programs: pages (netplay N3) or desktop programs (N8)
+		var pair: Node = pair_script.new()
 		pair.role = net
 		add_child(pair)
 		return

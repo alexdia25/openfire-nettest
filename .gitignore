@@ -14,3 +14,6 @@ Thumbs.db
 
 # The recorded match's log, written by CI before the replay export
 /tests/recorded_match/match_log.json
+
+# Godot's WebRTC extension (tools/fetch_webrtc.sh)
+/addons/webrtc_native/

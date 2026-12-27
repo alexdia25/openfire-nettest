@@ -13,6 +13,9 @@
 #   The room server (netplay stage N6, openfire#154, wiki document 201: server/) runs its own test as a Node program and as the Cloudflare
 #   Worker under `wrangler dev`; the game's signal_check meets three machines through it; and the two pages meet again by room code
 #   through the local Worker, and play the recording.
+#   Desktop (netplay stage N8, openfire#156, wiki document 205): the Windows program is exported here too (the run's "windows-game" artifact,
+#   the same build as the page, so they can play together); two desktop programs meet by room code, lose the link and make it again, and
+#   link by IP address; and a desktop program and a browser page meet in one room. All of them must play the recording.
 #   publish  a push to main publishes the web build to GitHub Pages, once every job above has passed, so a tester opens a link.
 # Netplay sends only input words, so every machine must turn the same words into the same match. The engine's own checks run in its repo.
 name: Web build
@@ -49,6 +52,15 @@ jobs:
       # Nothing from Return Fire may be handed out: the build is checked against its assets' fingerprints (openfire#141)
       - name: The build holds no Return Fire asset
         run: bash tools/check_assets.sh export/web/index.pck
+      # after the web export: a web build does not carry the WebRTC extension
+      - name: Export the Windows program
+        run: |
+          bash tools/windows_export.sh export/windows
+          bash tools/check_assets.sh export/windows/openfire-nettest.pck
+      - uses: actions/upload-artifact@v6
+        with:
+          name: windows-game
+          path: export/windows/
       - uses: actions/upload-pages-artifact@v4
         with:
           path: export/web
@@ -115,6 +127,8 @@ jobs:
       - name: Install Godot and the export templates
         run: bash addons/openfire_engine/tools/ci/install_godot.sh linux templates
       - name: Export the replay for the web
+        env:
+          OPENFIRE_BUILD_ID: dev   # what a desktop program run from the project calls itself: the two play together below
         run: bash tools/replay_export.sh rec/match_log.json export/replay
       - name: Install Playwright's Chromium
         run: |
@@ -150,6 +164,19 @@ jobs:
         run: |
           python3 -m http.server 8063 --directory export/replay > /dev/null 2>&1 &
           node addons/openfire_engine/tools/ci/web_pair.mjs "http://localhost:8063/index.html?server=ws://127.0.0.1:8787&cut=200" out/cut_host.txt out/cut_join.txt 300 || { cat out/wrangler.log; exit 1; }
+      # netplay N8 (openfire#156): desktop programs
+      - name: Two desktop programs play the recording by room code, with a lost link, and by IP address
+        run: |
+          bash tools/fetch_webrtc.sh
+          "$GODOT" --headless --audio-driver Dummy --path . --import > /dev/null 2>&1 || true
+          show() { cat out/desk_*/*.log out/wrangler.log; exit 1; }
+          bash tools/desktop_pair.sh rec/recorded.txt "$PWD/out/desk_room" server=ws://127.0.0.1:8787 || show
+          bash tools/desktop_pair.sh rec/recorded.txt "$PWD/out/desk_cut" server=ws://127.0.0.1:8787 cut=200 || show
+          bash tools/desktop_pair.sh rec/recorded.txt "$PWD/out/desk_address" address=127.0.0.1:38301 || show
+      - name: A desktop program and a browser page meet by room code and play the recording
+        run: |
+          python3 -m http.server 8064 --directory export/replay > /dev/null 2>&1 &
+          node tools/ci/cross_pair.mjs http://localhost:8064/index.html ws://127.0.0.1:8787 "$PWD/out/cross_desktop.txt" out/cross_page.txt 300 || { cat out/wrangler.log; exit 1; }
       - uses: actions/upload-artifact@v6
         with:
           name: web
@@ -180,7 +207,7 @@ jobs:
             fi
           done
           for f in all/web/pair_host.txt all/web/pair_join.txt all/web/room_host.txt all/web/room_join.txt \
-                   all/web/cut_host.txt all/web/cut_join.txt; do   # the WebRTC pairs played the recording's first ticks
+                   all/web/cut_host.txt all/web/cut_join.txt all/web/cross_desktop.txt all/web/cross_page.txt; do   # the WebRTC pairs played the recording's first ticks
             m=$(grep -c . "$f")
             if [ "$m" -gt 0 ] && cmp -s <(grep . "$ref" | head -n "$m") <(grep . "$f"); then
               echo "ok    $f: all $m confirmed ticks agree with the recording"

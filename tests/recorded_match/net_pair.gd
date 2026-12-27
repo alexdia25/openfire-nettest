@@ -15,6 +15,9 @@ extends Node
 ## carries the link codes. Everything after the link is the same.
 ## Since N7 (#155, wiki document 203) a NetWatch runs beside the session. With `&cut=<tick>` the joiner's page closes its link at that tick: the
 ## match must pause, the pages link again through the room server, and every tick still be the recording's (window.ofNetRelinks counts).
+## Since N8 (#156, wiki document 205) a desktop program can be either side: the same options as arguments after `--`
+## (`net=host server=...`), a joiner's room code as `code=`, and `out=<file>` for the hashes. With `address=<ip:port>` the two link by IP
+## address instead (EnetTransport; the host listens there). tools/desktop_pair.sh runs two.
 
 const RM := preload("recorded_match.gd")
 const SR := preload("session_replay.gd")
@@ -23,7 +26,8 @@ const TICKS := 600            # ten seconds of play
 const OWNERS := [0, 0, 1, 1]  # the host types players 1 and 2, the joiner 3 and 4
 
 var role := "host"
-var transport := WebRtcTransport.new()
+var transport: NetTransport
+var web: WebRtcTransport      # the transport when it is WebRTC
 var handshake: NetHandshake
 var room: NetRoom
 var _readied := false
@@ -31,7 +35,9 @@ var session: NetSession
 var watch: NetWatch
 var _setup: MatchSetup
 var _relinks := 0
-var _cut_at := int(str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('cut') || '0'", true)))
+var _cut_at := int(opt("cut"))
+var _address := opt("address")
+var _quit_in := 3.0           # a desktop program ends this long after its last tick: the other still needs its words
 var _mc: MatchController
 var _pack: Pack
 var _ilog: InputLog
@@ -43,7 +49,17 @@ var _done := false
 var _t0 := 0
 ## "" = link codes; else meet by room code through this server. Only the page's own `server=` counts, not the project setting (the live
 ## server): the run must test the way of meeting its address asks for, and CI must not lean on the live server.
-var _room_server := String(JavaScriptBridge.eval("new URLSearchParams(location.search).get('server') || ''", true)).strip_edges()
+var _room_server := opt("server")
+
+
+## An option of this run: the page's `?name=`, or a desktop program's argument `name=value` after `--` ("" when not given).
+static func opt(name: String) -> String:
+	if OS.has_feature("web"):
+		return str(JavaScriptBridge.eval("new URLSearchParams(location.search).get('%s') || ''" % name, true)).strip_edges()
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with(name + "="):
+			return a.substr(name.length() + 1).strip_edges()
+	return ""
 
 
 func _ready() -> void:
@@ -54,26 +70,53 @@ func _ready() -> void:
 		_js("window.ofError = %s;" % JSON.stringify("the game's pack or the log did not load"))
 		return
 	_words = SR.straight(_pack, self, _ilog, TICKS)[0]
-	transport.ice_servers = []   # two pages on one machine: their own addresses are enough
-	transport.code_ready.connect(func(_peer: int, code: String):
+	if _address != "":
+		transport = EnetTransport.new()
+	else:
+		web = WebRtcTransport.new()
+		transport = web
+		_ready_web()
+	_ready_link()
+	if role == "host":
+		if _address != "":
+			var at := EnetTransport.parse_address(_address)
+			EnetTransport.bind_address = at[0]
+			if not transport.host(at[1]):
+				_js("window.ofError = 'cannot listen';")
+		elif _room_server != "":
+			web.signalling.create(_room_server)
+		else:
+			web.offer(1)
+	elif _address != "":
+		transport.join(_address)
+		transport.failed.connect(func(why: String): _js("window.ofError = %s;" % JSON.stringify("by address: " + why)))
+	print("net_pair %s: waiting for the link%s" % [role, (" (room server %s)" % _room_server) if _room_server != "" else ""])
+
+
+func _ready_web() -> void:
+	web.ice_servers = []   # two pages on one machine: their own addresses are enough
+	web.code_ready.connect(func(_peer: int, code: String):
 		print("net_pair %s: link code ready (%d characters)" % [role, code.length()])
 		if _room_server == "":
 			_js("window.ofLinkCode = %s;" % JSON.stringify(code)))
 	if _room_server != "":
-		transport.signalling = NetSignal.new(transport)
-		transport.signalling.room_ready.connect(func(code: String, peer: int):
+		web.signalling = NetSignal.new(web)
+		web.signalling.room_ready.connect(func(code: String, peer: int):
 			print("net_pair %s: in room %s as peer %d" % [role, code, peer])
 			if role == "host":
 				_js("window.ofLinkCode = %s;" % JSON.stringify(code)))
-		transport.signalling.failed.connect(func(why: String):
+		web.signalling.failed.connect(func(why: String):
 			_js("window.ofError = %s;" % JSON.stringify("the room server: " + why)))
+
+
+func _ready_link() -> void:
 	transport.peer_connected.connect(func(peer: int):
 		print("net_pair %s: linked to peer %d" % [role, peer])
 		if handshake != null:   # again, during the match
 			_relinks += 1
 			_js("window.ofNetRelinks = %d;" % _relinks)
 			return
-		handshake = NetHandshake.new(transport, transport.me, NetIdentity.of(_pack))
+		handshake = NetHandshake.new(transport, int(transport.get("me")), NetIdentity.of(_pack))
 		handshake.hello_agreed.connect(func(p: int): print("net_pair %s: peer %d runs the same build and gameplay data" % [role, p]))
 		handshake.refused.connect(func(_p: int, why: String, detail: String):
 			_js("window.ofError = %s;" % JSON.stringify("refused (%s): %s" % [why, detail])))
@@ -85,28 +128,24 @@ func _ready() -> void:
 					room.setup.net_settings["hash_every"] = 1
 					room.move_own(0, -1)   # the host's person into the first column (the computers already fill every side)
 				print("net_pair %s: in the room" % role)))
-	if role == "host":
-		if _room_server != "":
-			transport.signalling.create(_room_server)
-		else:
-			transport.offer(1)
-	print("net_pair %s: waiting for the link%s" % [role, (" (room server %s)" % _room_server) if _room_server != "" else ""])
 
 
 func _process(_delta: float) -> void:
 	if handshake == null:
 		transport.poll()
-		if not _answered:
-			var code := str(_js("window.ofRemoteCode || ''"))
+		if web != null and not _answered:
+			var code := opt("code") if role == "join" else ""
+			if code == "" and OS.has_feature("web"):
+				code = str(_js("window.ofRemoteCode || ''"))
 			if code != "" and _room_server != "":
 				_answered = true
-				if role == "join" and not transport.signalling.join(_room_server, code):
+				if role == "join" and not web.signalling.join(_room_server, code):
 					_js("window.ofError = %s;" % JSON.stringify("not a room code: " + code))
 			elif code != "":
 				_answered = true
-				var ok := transport.accept(code) if role == "join" else transport.finish(code)
+				var ok := web.accept(code) if role == "join" else web.finish(code)
 				if not ok:
-					_js("window.ofError = %s;" % JSON.stringify("the other page's code was refused: " + transport.error))
+					_js("window.ofError = %s;" % JSON.stringify("the other page's code was refused: " + web.error))
 		return
 	if not _started:
 		if room != null:
@@ -136,7 +175,7 @@ func _process(_delta: float) -> void:
 	if _cut_at > 0 and role == "join" and session.confirmed >= _cut_at:
 		_cut_at = 0
 		print("net_pair join: closing the link at tick %d" % session.confirmed)
-		transport.drop_link(0)
+		transport.call("drop_link", 0)
 	if not _done and session.confirmed >= TICKS:
 		_done = true
 		var out := PackedStringArray()
@@ -145,6 +184,16 @@ func _process(_delta: float) -> void:
 		print("net_pair %s: %d ticks confirmed in %d ms; %d restores (%d wrong guesses), %d guessed, %d stalled, %d desyncs" % [role, TICKS,
 			Time.get_ticks_msec() - _t0, session.restores, session.mispredictions, session.guessed_ticks, session.stalled_ticks, session.desyncs.size()])
 		_js("window.ofNetHashes = %s;" % JSON.stringify("\n".join(out)))
+		if not OS.has_feature("web"):
+			var f := FileAccess.open(opt("out"), FileAccess.WRITE)
+			f.store_string("\n".join(out) + "\n")
+			f.close()
+			print("net_pair %s: linked again %d time(s)" % [role, _relinks])
+	if _done and not OS.has_feature("web"):
+		_quit_in -= _delta
+		if _quit_in <= 0.0:
+			transport.call("close")
+			get_tree().quit(0)
 
 
 ## The match, set up and held at tick 0 until the host's "go"; its hash tells the host it is ready. The match is the recording's whatever
@@ -169,4 +218,9 @@ func _set_up(setup: MatchSetup) -> void:
 
 
 func _js(code: String) -> Variant:
-	return JavaScriptBridge.eval(code, true) if OS.has_feature("web") else null
+	if OS.has_feature("web"):
+		return JavaScriptBridge.eval(code, true)
+	if code.begins_with("window.ofError"):
+		printerr("net_pair %s: %s" % [role, code])
+		get_tree().quit(1)
+	return null

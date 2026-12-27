@@ -27,6 +27,8 @@ git config push.recurseSubmodules check
   edits it in place. Commit what it writes.
 - **Checks:** `tools/run_checks.sh` runs the game's own (`tests/*.gd`); the engine's run from
   `addons/openfire_engine/tools/run_tests.sh`.
+- **Windows program:** `tools/windows_export.sh` writes `export/windows/` (keep the files together). It fetches Godot's WebRTC extension
+  (`tools/fetch_webrtc.sh`), so desktop players use the same room codes as browsers and can meet them. Everyone needs the same build.
 - **Web build:** `tools/web_export.sh` writes `export/web/` (needs Godot's web export templates). Serve the folder over
   http and open `index.html`. CI does the same on every push and publishes `main`.
 - **The recorded match:** `tests/match_check.gd` plays four computer players on MAP01 with every rule on and replays its input log;
@@ -48,6 +50,7 @@ git config push.recurseSubmodules check
 | The web build and its publishing | `export_presets.cfg` ("Web"), `tools/web_export.sh`, `.github/workflows/web.yml` |
 | The recorded match and its replays | `tests/match_check.gd`, `tests/recorded_match/`, `tools/replay_export.sh` |
 | Proving the build holds no Return Fire asset | `tools/check_assets.sh` (the engine's `tools/asset_prints.gd`) |
+| The Windows program and its checks | `export_presets.cfg` ("Windows"), `tools/windows_export.sh`, `tools/desktop_pair.sh`, `tools/ci/cross_pair.mjs` |
 | The room server (room codes for Link play) | `server/` (its own README), `tests/signal_check.gd` |
 
 To update the engine: `git submodule update --remote addons/openfire_engine`, run the checks, commit the new pointer.
